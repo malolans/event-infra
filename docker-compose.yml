@@ -1,0 +1,71 @@
+version: '3.8'
+
+services:
+  backend:
+    build:
+      context: ..
+      dockerfile: event-infra/docker/backend/Dockerfile
+    container_name: event-backend
+    restart: unless-stopped
+    environment:
+      - ENV=development
+      - PORT=8080
+      - APP_ENV=docker-dev
+    volumes:
+      - ../event-app/data:/app/data
+    networks:
+      - event-network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+        compress: "true"
+
+  frontend:
+    build:
+      context: ..
+      dockerfile: event-infra/docker/frontend/Dockerfile
+    container_name: event-frontend
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+    networks:
+      - event-network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+        compress: "true"
+
+  nginx:
+    image: nginx:alpine
+    container_name: event-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./docker/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - backend
+      - frontend
+    networks:
+      - event-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+        compress: "true"
+
+networks:
+  event-network:
+    driver: bridge
